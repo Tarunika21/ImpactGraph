@@ -93,3 +93,43 @@ jobs:
 
       - name: Build frontend
         run: npm run build
+
+  openapi-diff:
+    name: OpenAPI Diff Package
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: packages/openapi-diff
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: packages/openapi-diff/go.mod
+          cache: false
+
+      - name: Verify Go dependencies
+        run: go mod verify
+
+      - name: Run package tests
+        run: go test -count=1 -v ./...
+
+      - name: Check test coverage
+        run: go test -count=1 -coverprofile=coverage.out ./...
+
+      - name: Generate coverage summary
+        run: |
+          echo "## OpenAPI Diff Package Coverage" >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          go tool cover -func=coverage.out >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run Go vet
+        run: go vet ./...
+
+      - name: Build package
+        run: go build ./...
