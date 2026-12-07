@@ -3,7 +3,7 @@ module github.com/Tarunika21/ImpactGraph/services/api
 go 1.27.2
 
 require (
-	github.com/Tarunika21/ImpactGraph/packages/openapi-diff v0.0.0
+	github.com/Tarunika21/ImpactGraph/packages/openapi-diff v0.1.0
 	github.com/jackc/pgx/v5 v5.11.0
 )
 
@@ -14,5 +14,3 @@ require (
 	golang.org/x/sync v0.17.0 // indirect
 	golang.org/x/text v0.29.0 // indirect
 )
-
-replace github.com/Tarunika21/ImpactGraph/packages/openapi-diff => ../../packages/openapi-diff

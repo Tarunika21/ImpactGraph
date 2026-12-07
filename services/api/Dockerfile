@@ -1,17 +1,13 @@
-
 FROM golang:1.27.2-alpine AS builder
 
 WORKDIR /src
 
-COPY services/api/go.mod services/api/go.sum ./services/api/
-COPY packages/openapi-diff/go.mod ./packages/openapi-diff/
-
-WORKDIR /src/services/api
+COPY go.mod go.sum ./
 
 RUN go mod download
+RUN go mod verify
 
-COPY services/api/ /src/services/api/
-COPY packages/openapi-diff/ /src/packages/openapi-diff/
+COPY . .
 
 RUN CGO_ENABLED=0 GOOS=linux go build -o /app/impactgraph-api .
 
@@ -23,6 +19,6 @@ WORKDIR /app
 
 COPY --from=builder /app/impactgraph-api ./impactgraph-api
 
-EXPOSE 8081
+EXPOSE 8080
 
-CMD ["./impactgraph-api"]
+ENTRYPOINT ["./impactgraph-api"]
