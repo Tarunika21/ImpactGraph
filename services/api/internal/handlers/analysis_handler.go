@@ -1,20 +1,30 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"log"
 	"net/http"
 	"strings"
 
+	"github.com/Tarunika21/ImpactGraph/services/api/internal/clients"
 	"github.com/Tarunika21/ImpactGraph/services/api/internal/models"
-	"github.com/Tarunika21/ImpactGraph/services/api/internal/repositories"
 	"github.com/Tarunika21/ImpactGraph/services/api/internal/services"
 )
 
+type impactConsumerReader interface {
+	GetImpactConsumers(ctx context.Context, serviceName string) ([]models.ImpactConsumer, error)
+}
+
+type impactReportWriter interface {
+	Create(ctx context.Context, report models.ImpactReport) (models.ImpactReport, error)
+}
+
 type AnalysisHandler struct {
-	dependencyRepository *repositories.DependencyRepository
-	reportRepository     *repositories.ReportRepository
+	dependencyRepository impactConsumerReader
+	reportRepository     impactReportWriter
+	analyzerClient       *clients.AnalyzerClient
 }
 
 type AnalysisRequest struct {
@@ -26,18 +36,22 @@ type AnalysisRequest struct {
 }
 
 type AnalysisResponse struct {
-	ReportID   int64                     `json:"reportId"`
-	Comparison models.ComparisonResponse `json:"comparison"`
-	Impact     models.ImpactResponse     `json:"impact"`
+	ReportID   int64                         `json:"reportId"`
+	Comparison models.ComparisonResponse     `json:"comparison"`
+	Impact     models.ImpactResponse         `json:"impact"`
+	Risk       *clients.RiskAnalysisResponse `json:"risk"`
+	RiskStatus string                        `json:"riskStatus"`
 }
 
 func NewAnalysisHandler(
-	dependencyRepository *repositories.DependencyRepository,
-	reportRepository *repositories.ReportRepository,
+	dependencyRepository impactConsumerReader,
+	reportRepository impactReportWriter,
+	analyzerClient *clients.AnalyzerClient,
 ) *AnalysisHandler {
 	return &AnalysisHandler{
 		dependencyRepository: dependencyRepository,
 		reportRepository:     reportRepository,
+		analyzerClient:       analyzerClient,
 	}
 }
 
@@ -106,14 +120,39 @@ func (h *AnalysisHandler) Handle(w http.ResponseWriter, r *http.Request) {
 	response := AnalysisResponse{
 		Comparison: comparison,
 		Impact:     impact,
+		RiskStatus: "unavailable",
+	}
+
+	// Count each downstream consumer once, even if multiple endpoints are affected.
+	impactedIDs := make(map[string]struct{})
+	for _, consumer := range impact.ImpactedConsumers {
+		impactedIDs[consumer.ConsumerID] = struct{}{}
+	}
+
+	risk, err := h.analyzerClient.AnalyzeRisk(r.Context(), clients.RiskAnalysisRequest{
+		BreakingChanges:    comparison.BreakingCount,
+		NonBreakingChanges: comparison.TotalChanges - comparison.BreakingCount,
+		ImpactedConsumers:  len(impactedIDs),
+	})
+	if err != nil {
+		log.Printf("Risk analyzer unavailable: %v", err)
+	} else if !validRiskResponse(risk) {
+		log.Print("Risk analyzer returned an invalid result")
+	} else {
+		response.Risk = risk
+		response.RiskStatus = "available"
 	}
 
 	resultJSON, err := json.Marshal(struct {
-		Comparison models.ComparisonResponse `json:"comparison"`
-		Impact     models.ImpactResponse     `json:"impact"`
+		Comparison models.ComparisonResponse     `json:"comparison"`
+		Impact     models.ImpactResponse         `json:"impact"`
+		Risk       *clients.RiskAnalysisResponse `json:"risk"`
+		RiskStatus string                        `json:"riskStatus"`
 	}{
-		Comparison: comparison,
-		Impact:     impact,
+		Comparison: response.Comparison,
+		Impact:     response.Impact,
+		Risk:       response.Risk,
+		RiskStatus: response.RiskStatus,
 	})
 	if err != nil {
 		log.Printf("Failed to serialize analysis report: %v", err)
@@ -140,5 +179,19 @@ func (h *AnalysisHandler) Handle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(response); err != nil {
 		log.Printf("Failed to write analysis response: %v", err)
+	}
+}
+
+func validRiskResponse(risk *clients.RiskAnalysisResponse) bool {
+	if risk == nil || risk.RiskScore < 0 || risk.RiskScore > 100 ||
+		strings.TrimSpace(risk.Recommendation) == "" {
+		return false
+	}
+
+	switch risk.Severity {
+	case "LOW", "MEDIUM", "HIGH", "CRITICAL":
+		return true
+	default:
+		return false
 	}
 }

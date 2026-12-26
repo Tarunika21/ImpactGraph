@@ -1,4 +1,3 @@
-
 package main
 
 import (
@@ -10,6 +9,8 @@ import (
 	"os"
 	"time"
 
+	"github.com/Tarunika21/ImpactGraph/services/api/internal/clients"
+	"github.com/Tarunika21/ImpactGraph/services/api/internal/config"
 	"github.com/Tarunika21/ImpactGraph/services/api/internal/database"
 	"github.com/Tarunika21/ImpactGraph/services/api/internal/handlers"
 	"github.com/Tarunika21/ImpactGraph/services/api/internal/repositories"
@@ -67,9 +68,11 @@ func main() {
 	storedImpactHandler := handlers.NewStoredImpactHandler(dependencyRepository)
 
 	reportRepository := repositories.NewReportRepository(dbPool)
+	analyzerClient := clients.NewAnalyzerClient(config.GetAnalyzerBaseURL())
 	analysisHandler := handlers.NewAnalysisHandler(
 		dependencyRepository,
 		reportRepository,
+		analyzerClient,
 	)
 	reportHandler := handlers.NewReportHandler(reportRepository)
 
