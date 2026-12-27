@@ -1,4 +1,3 @@
-
 name: ImpactGraph CI
 
 on:
@@ -133,3 +132,129 @@ jobs:
 
       - name: Build package
         run: go build ./...
+
+  analyzer:
+    name: Spring Boot Analyzer
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        working-directory: services/analyzer
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: services/analyzer/pom.xml
+
+      - name: Test and build analyzer
+        run: mvn -B -ntp verify
+
+  docker-integration:
+    name: Docker Integration
+    runs-on: ubuntu-latest
+    needs: [backend, frontend, openapi-diff, analyzer]
+    timeout-minutes: 30
+
+    env:
+      POSTGRES_PASSWORD: impactgraph_ci_password
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
+
+      - name: Build and start containers
+        run: docker compose up --build -d
+
+      - name: Wait for API and analyzer readiness
+        shell: bash
+        run: |
+          for attempt in {1..60}; do
+            if curl --fail --silent --max-time 5 http://localhost:8080/health > /dev/null 2>&1 &&
+               docker compose exec -T analyzer curl --fail --silent --max-time 5 http://127.0.0.1:8082/actuator/health > /dev/null 2>&1; then
+              echo "Go API and Spring Boot analyzer are ready."
+              docker compose ps -a
+              exit 0
+            fi
+            echo "Waiting for application services (attempt $attempt/60)..."
+            sleep 5
+          done
+
+          echo "::error::Application services did not become ready."
+          exit 1
+
+      - name: Verify risk analysis and report persistence
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          from urllib.request import Request, urlopen
+
+          base_url = "http://localhost:8080"
+          payload = {
+              "serviceName": "ci-risk-demo",
+              "oldVersion": "1.0.0",
+              "newVersion": "2.0.0",
+              "oldSpec": {
+                  "paths": {"/users": {"get": {"responses": {}}}}
+              },
+              "newSpec": {"paths": {}},
+          }
+
+          request = Request(
+              f"{base_url}/api/v1/analyze",
+              data=json.dumps(payload).encode("utf-8"),
+              headers={"Content-Type": "application/json"},
+              method="POST",
+          )
+
+          with urlopen(request, timeout=20) as response:
+              result = json.load(response)
+
+          print("Analysis response:")
+          print(json.dumps(result, indent=2))
+
+          assert result["comparison"]["totalChanges"] == 1, result
+          assert result["comparison"]["breakingCount"] == 1, result
+          assert result["comparison"]["changes"][0]["type"] == "ENDPOINT_REMOVED", result
+          assert result["impact"]["impactedCount"] == 0, result
+          assert result["riskStatus"] == "available", result
+          assert result["risk"]["riskScore"] == 20, result
+          assert result["risk"]["severity"] == "MEDIUM", result
+          assert result["risk"]["recommendation"], result
+
+          report_id = result["reportId"]
+          assert isinstance(report_id, int) and report_id > 0, result
+
+          with urlopen(f"{base_url}/api/v1/reports/{report_id}", timeout=20) as response:
+              report = json.load(response)
+
+          assert report["id"] == report_id, report
+          assert report["serviceName"] == payload["serviceName"], report
+          assert report["result"]["comparison"] == result["comparison"], report
+          assert report["result"]["impact"] == result["impact"], report
+          assert report["result"]["risk"] == result["risk"], report
+          assert report["result"]["riskStatus"] == "available", report
+
+          print(f"Risk analysis and report #{report_id} persistence verified successfully.")
+          PY
+
+      - name: Collect Docker diagnostics on failure
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color --tail=200
+
+      - name: Stop Docker containers
+        if: always()
+        run: docker compose down --remove-orphans
