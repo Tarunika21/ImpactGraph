@@ -1,0 +1,134 @@
+.risk-card {
+  min-width: 0;
+  margin: 0 0 26px;
+  padding: 22px;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  background: #0d1424;
+}
+
+.risk-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.risk-card .risk-card-title {
+  margin: 0;
+  color: #f1f5f9;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.risk-low {
+  --risk-color: #86efac;
+  --risk-fill: #22c55e;
+  --risk-background: #153a2b;
+  color: var(--risk-color);
+}
+
+.risk-medium {
+  --risk-color: #fde68a;
+  --risk-fill: #eab308;
+  --risk-background: #403414;
+  color: var(--risk-color);
+}
+
+.risk-high {
+  --risk-color: #fdba74;
+  --risk-fill: #f97316;
+  --risk-background: #44291b;
+  color: var(--risk-color);
+}
+
+.risk-critical {
+  --risk-color: #fda4af;
+  --risk-fill: #ef4444;
+  --risk-background: #4c2532;
+  color: var(--risk-color);
+}
+
+.risk-neutral {
+  --risk-color: #cbd5e1;
+  --risk-background: #273449;
+  color: var(--risk-color);
+}
+
+.risk-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 11px;
+  border-radius: 7px;
+  background: var(--risk-background);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.risk-score {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.risk-score > span,
+.risk-meter-labels {
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.risk-score > strong {
+  font-size: 30px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.risk-meter {
+  height: 10px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #263044;
+}
+
+.risk-meter-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--risk-fill);
+}
+
+.risk-meter-labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.risk-recommendation {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #263044;
+}
+
+.risk-recommendation strong {
+  color: #e2e8f0;
+  font-size: 13px;
+}
+
+.risk-recommendation p,
+.risk-message {
+  margin-top: 8px;
+  color: #cbd5e1;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .risk-card {
+    padding: 16px;
+  }
+}

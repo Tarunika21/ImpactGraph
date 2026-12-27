@@ -11,6 +11,12 @@ const reports = [
     newVersion: "2.0.0",
     createdAt: "2026-10-24T15:36:00Z",
     result: {
+      riskStatus: "available",
+      risk: {
+        riskScore: 30,
+        severity: "MEDIUM",
+        recommendation: "Review before release",
+      },
       comparison: {
         totalChanges: 1,
         breakingCount: 1,
@@ -142,6 +148,11 @@ describe("ReportHistoryPage", () => {
     expect(
       within(reportCard).getByText("Frontend Application"),
     ).toBeInTheDocument();
+    expect(within(reportCard).getByText("MEDIUM")).toBeInTheDocument();
+    expect(within(reportCard).getByText("Review before release")).toBeInTheDocument();
+    expect(
+      within(reportCard).getByRole("meter", { name: "Overall risk score" }),
+    ).toHaveAttribute("aria-valuenow", "30");
 
     await user.click(
       within(reportCard).getByRole("button", { name: "Close Details" }),
@@ -150,6 +161,24 @@ describe("ReportHistoryPage", () => {
     expect(
       within(reportCard).queryByText("FIELD_REMOVED"),
     ).not.toBeInTheDocument();
+  });
+
+  it("shows an older saved report without risk data", async () => {
+    const user = userEvent.setup();
+    render(<ReportHistoryPage />);
+
+    const reportCard = (await screen.findByText("payment-service")).closest(
+      "article",
+    );
+    if (!reportCard) throw new Error("Report card not found");
+
+    await user.click(
+      within(reportCard).getByRole("button", { name: "View Details" }),
+    );
+
+    expect(await within(reportCard).findByText("Not recorded")).toBeInTheDocument();
+    expect(within(reportCard).queryByRole("meter")).not.toBeInTheDocument();
+    expect(within(reportCard).getByText("No API changes recorded.")).toBeInTheDocument();
   });
 
   it("shows an error when the report list fails", async () => {

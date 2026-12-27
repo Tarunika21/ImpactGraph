@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { apiRequest } from "../api/client";
+import RiskAssessmentCard from "../components/RiskAssessmentCard";
+import type { RiskAssessmentFields } from "../types/risk";
 import "./ReportHistoryPage.css";
 
 type Change = {
@@ -16,7 +18,7 @@ type ImpactedConsumer = {
   reasons?: string[];
 };
 
-type ReportResult = {
+type ReportResult = RiskAssessmentFields & {
   comparison?: {
     totalChanges?: number;
     breakingCount?: number;
@@ -241,6 +243,8 @@ function ReportDetails({ report }: { report: Report }) {
           <strong>{report.result?.impact?.impactedCount ?? 0}</strong>
         </div>
       </div>
+
+      <RiskAssessmentCard assessment={report.result} />
 
       <h3>Detected API Changes</h3>
       {changes.length === 0 ? (

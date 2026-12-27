@@ -28,6 +28,12 @@ describe('ConsumerImpactPage', () => {
       ok: true,
       json: async () => ({
         reportId: 42,
+        riskStatus: 'available',
+        risk: {
+          riskScore: 30,
+          severity: 'MEDIUM',
+          recommendation: 'Review before release',
+        },
         comparison: {
           totalChanges: 1,
           breakingCount: 1,
@@ -66,6 +72,10 @@ describe('ConsumerImpactPage', () => {
     })
 
     expect(screen.getByText(/Frontend Application/)).toBeInTheDocument()
+    expect(screen.getByText('MEDIUM')).toBeInTheDocument()
+    expect(screen.getByText('Review before release')).toBeInTheDocument()
+    expect(screen.getByRole('meter', { name: 'Overall risk score' }))
+      .toHaveAttribute('aria-valuenow', '30')
 
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/v1/analyze',
@@ -73,6 +83,28 @@ describe('ConsumerImpactPage', () => {
         method: 'POST',
       }),
     )
+  })
+
+  it('keeps the analysis result visible when risk is unavailable', async () => {
+    const user = userEvent.setup()
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        reportId: 43,
+        comparison: { totalChanges: 1, breakingCount: 1, changes: [] },
+        impact: { impactedCount: 0 },
+        risk: null,
+        riskStatus: 'unavailable',
+      }),
+    } as Response)
+
+    render(<ConsumerImpactPage />)
+    await user.click(screen.getByRole('button', { name: 'Run Impact Analysis' }))
+
+    expect(await screen.findByText('Report #43')).toBeInTheDocument()
+    expect(screen.getByText('Unavailable')).toBeInTheDocument()
+    expect(screen.getByText('Analysis Results')).toBeInTheDocument()
+    expect(screen.queryByRole('meter')).not.toBeInTheDocument()
   })
 
   it('displays an API error', async () => {

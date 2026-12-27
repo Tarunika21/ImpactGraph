@@ -1,6 +1,8 @@
 
 import { useState } from 'react'
 import { apiRequest, ApiError } from '../api/client'
+import RiskAssessmentCard from '../components/RiskAssessmentCard'
+import type { RiskAssessmentFields } from '../types/risk'
 import './ConsumerImpactPage.css'
 
 type Change = {
@@ -10,7 +12,7 @@ type Change = {
   breaking?: boolean
 }
 
-type AnalysisResponse = {
+type AnalysisResponse = RiskAssessmentFields & {
   reportId: number
   comparison: {
     totalChanges?: number
@@ -245,6 +247,8 @@ function ConsumerImpactPage() {
               <strong>Completed</strong>
             </div>
           </div>
+
+          <RiskAssessmentCard assessment={result} />
 
           <h3>Detected Changes</h3>
           <pre className="impact-json">
