@@ -258,3 +258,76 @@ jobs:
       - name: Stop Docker containers
         if: always()
         run: docker compose down --remove-orphans
+
+  publish-images:
+    name: Publish Docker Images
+    runs-on: ubuntu-latest
+    needs: docker-integration
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set image names and version
+        shell: bash
+        run: |
+          echo "IMAGE_PREFIX=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/impactgraph" >> "$GITHUB_ENV"
+          echo "IMAGE_TAG=sha-$GITHUB_SHA" >> "$GITHUB_ENV"
+
+      - name: Build release images
+        shell: bash
+        run: |
+          for component in api analyzer web; do
+            case "$component" in
+              api) context="./services/api" ;;
+              analyzer) context="./services/analyzer" ;;
+              web) context="./apps/web" ;;
+            esac
+
+            docker build --platform linux/amd64 \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --tag "$IMAGE_PREFIX-$component:$IMAGE_TAG" \
+              "$context"
+          done
+
+      - name: Log in to GitHub Container Registry
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Publish versioned images
+        shell: bash
+        run: |
+          for component in api analyzer web; do
+            image="$IMAGE_PREFIX-$component:$IMAGE_TAG"
+            docker push "$image"
+            docker manifest inspect "$image" > /dev/null
+          done
+
+      - name: Write release summary
+        shell: bash
+        run: |
+          {
+            echo "## Published ImpactGraph images"
+            echo ""
+            printf 'Source commit: `%s`\n' "$GITHUB_SHA"
+            echo ""
+            for component in api analyzer web; do
+              printf -- '- `%s`\n' "$IMAGE_PREFIX-$component:$IMAGE_TAG"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Log out of registry
+        if: always()
+        run: docker logout ghcr.io
