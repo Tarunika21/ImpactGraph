@@ -292,7 +292,7 @@ jobs:
               web) context="./apps/web" ;;
             esac
 
-            docker build --platform linux/amd64 \
+            docker buildx build --load --provenance=false --sbom=false --platform linux/amd64 \
               --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
               --label "org.opencontainers.image.revision=$GITHUB_SHA" \
               --tag "$IMAGE_PREFIX-$component:$IMAGE_TAG" \
@@ -311,7 +311,7 @@ jobs:
         run: |
           for component in api analyzer web; do
             image="$IMAGE_PREFIX-$component:$IMAGE_TAG"
-            docker push "$image"
+            docker push --platform linux/amd64 "$image"
             docker manifest inspect "$image" > /dev/null
           done
 
