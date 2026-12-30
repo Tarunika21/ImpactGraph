@@ -35,6 +35,7 @@ const navigation: { id: Section; label: string; icon: string }[] = [
 
 function App() {
   const [section, setSection] = useState<Section>("overview");
+  const [overviewRevision, setOverviewRevision] = useState(0);
   const [reports, setReports] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -88,7 +89,16 @@ function App() {
     return () => {
       controller.abort();
     };
-  }, []);
+  }, [overviewRevision]);
+
+  function navigate(nextSection: Section) {
+    if (nextSection === "overview" && section !== "overview") {
+      setLoading(true);
+      setError("");
+      setOverviewRevision((revision) => revision + 1);
+    }
+    setSection(nextSection);
+  }
 
   const totalBreaking = reports.reduce(
     (sum, report) => sum + (report.result?.comparison?.breakingCount ?? 0),
@@ -122,7 +132,7 @@ function App() {
             <button
               key={item.id}
               className={`nav-item ${section === item.id ? "active" : ""}`}
-              onClick={() => setSection(item.id)}
+              onClick={() => navigate(item.id)}
             >
               <span className="nav-icon">{item.icon}</span>
               {item.label}
@@ -146,7 +156,9 @@ function App() {
               {navigation.find((item) => item.id === section)?.label}
             </span>
           </div>
-          <span className="environment">Development</span>
+          <span className="environment">
+            {import.meta.env.PROD ? "Production build" : "Development build"}
+          </span>
         </header>
 
         <div className="page-content">
@@ -161,7 +173,7 @@ function App() {
                 </div>
                 <button
                   className="primary-button"
-                  onClick={() => setSection("comparison")}
+                  onClick={() => navigate("comparison")}
                 >
                   + New Analysis
                 </button>
@@ -204,7 +216,7 @@ function App() {
                   </div>
                   <button
                     className="text-button"
-                    onClick={() => setSection("reports")}
+                    onClick={() => navigate("reports")}
                   >
                     View all →
                   </button>
