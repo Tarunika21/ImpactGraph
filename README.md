@@ -431,6 +431,15 @@ ImpactGraph is an engineering portfolio project. The current comparison engine i
 
 Potential extensions include authentication and authorization, automatic consumer discovery, richer dependency graph visualization, more OpenAPI rules, pull-request release checks, monitoring and backups, and secure public hosting with HTTPS. The demonstrated EC2 deployment is private; these improvements are not presented as already implemented.
 
+## Engineering Documentation
+
+The complete 250-page engineering handbook covers
+system architecture, implementation, database design,
+API contracts, testing, CI/CD, Docker, AWS deployment,
+troubleshooting, and engineering decisions.
+
+[Download the Complete Engineering Handbook](docs/ImpactGraph_Complete_Engineering_Handbook.docx)
+
 ## Author
 
 **Tarunika V** — Full-stack software engineer
